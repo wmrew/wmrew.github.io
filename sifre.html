@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>OurLib: Yeni şifre</title>
+<style>body{margin:0;background:#1a110c;color:#eadfce;font:17px/1.65 Georgia,serif}main{max-width:720px;margin:auto;padding:32px 20px 64px}h1,h2{color:#f0cf8a;line-height:1.25}h2{margin-top:2em}a{color:#e2b45f;overflow-wrap:anywhere}li{margin:.4em 0}.t{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid #4a3425;padding:8px;text-align:left;vertical-align:top}img{width:112px;border-radius:24px} label{display:block;margin:1em 0 .3em}input{box-sizing:border-box;width:100%;padding:14px;font-size:17px;border-radius:12px;border:1px solid #4a3425;background:#2a1c14;color:#eadfce}button{width:100%;margin-top:1.4em;padding:14px;font:700 17px Georgia,serif;border:0;border-radius:14px;background:#dba94e;color:#1a110c}button:disabled{opacity:.5}.c{width:auto;margin-right:8px}.bad{color:#ff9d8a}[hidden]{display:none}</style>
+</head>
+<body><main>
+<img src="icon.png" alt="OurLib simgesi">
+<h1>Yeni şifre belirle</h1>
+<form id="form" hidden>
+<label for="one">Yeni şifre (en az 8 karakter)</label>
+<input id="one" type="password" autocomplete="new-password" minlength="8" required>
+<label for="two">Yeni şifre, bir daha</label>
+<input id="two" type="password" autocomplete="new-password" minlength="8" required>
+<label><input id="show" class="c" type="checkbox">Şifreyi göster</label>
+<button id="save">Şifremi değiştir</button>
+</form>
+<p id="note" role="status" aria-live="polite"></p>
+<noscript><p>Bu sayfanın çalışması için tarayıcında JavaScript açık olmalı.</p></noscript>
+<script>
+(function () {
+  // İkisi de herkese açık değerlerdir (uygulamanın içinde de vardır); yetkiyi e-postadaki bağlantının tek kullanımlık anahtarı verir.
+  var SERVER = 'https://loeoxcuswznluontoide.supabase.co', KEY = 'sb_publishable_60iU38Q4CqwaNJ3bT_Lulw_yv-E6L25';
+  var $ = function (id) { return document.getElementById(id); };
+  var say = function (text, bad) { $('note').textContent = text; $('note').className = bad ? 'bad' : ''; };
+  var OLD = 'Bu bağlantının süresi dolmuş ya da daha önce kullanılmış. Uygulamada "Giriş yap" bölümündeki "Şifremi unuttum"a dokunup yeni bağlantı iste ve en son gelen e-postayı aç.';
+  var found = new URLSearchParams(location.hash.slice(1));
+  var token = found.get('access_token');
+  // Anahtar adres çubuğunda ve geçmişte kalmasın.
+  history.replaceState(null, '', location.pathname);
+  if (found.get('error') || found.get('error_code')) return say(OLD, true);
+  if (!token || found.get('type') !== 'recovery') return say('Bu sayfa, şifre sıfırlama e-postasındaki bağlantıyla açılır. Uygulamada "Giriş yap" bölümündeki "Şifremi unuttum"a dokun.');
+  var call = function (path, method, body) {
+    return fetch(SERVER + '/auth/v1/' + path, { method: method, headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  };
+  $('form').hidden = false;
+  $('show').onchange = function () { $('one').type = $('two').type = this.checked ? 'text' : 'password'; };
+  $('form').onsubmit = function (event) {
+    event.preventDefault();
+    var password = $('one').value;
+    if (password.length < 8) return say('Şifre en az 8 karakter olmalı.', true);
+    if (password !== $('two').value) return say('İki şifre aynı değil.', true);
+    $('save').disabled = true;
+    say('Kaydediliyor…');
+    call('user', 'PUT', { password: password }).then(function (reply) {
+      return reply.json().catch(function () { return {}; }).then(function (data) {
+        if (reply.ok) {
+          $('form').remove();
+          say('Şifren değişti. Şimdi OurLib uygulamasını açıp yeni şifrenle giriş yapabilirsin.');
+          return call('logout?scope=local', 'POST').catch(function () {});
+        }
+        $('save').disabled = false;
+        var code = data.error_code || '';
+        if (code === 'same_password') return say('Yeni şifre eskisiyle aynı olamaz.', true);
+        if (code === 'weak_password') return say('Bu şifre çok kolay. Harf ve rakam karıştırıp daha uzun bir şifre dene.', true);
+        if (reply.status === 429) return say('Çok sık denendi; birkaç dakika sonra tekrar dene.', true);
+        if (reply.status === 401 || reply.status === 403) { $('form').hidden = true; return say(OLD, true); }
+        say('Şifre değiştirilemedi (' + reply.status + '). Biraz sonra tekrar dene.', true);
+      });
+    }).catch(function () {
+      $('save').disabled = false;
+      say('İnternete bağlanılamadı. Bağlantını kontrol edip tekrar dene.', true);
+    });
+  };
+})();
+</script>
+</main></body>
+</html>
