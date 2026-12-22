@@ -12,7 +12,7 @@
 <img src="icon.png" alt="OurLib simgesi">
 <h1>Yeni şifre belirle</h1>
 <form id="form" hidden>
-<label for="one">Yeni şifre (en az 8 karakter)</label>
+<label for="one">Yeni şifre (8–20 karakter)</label>
 <input id="one" type="password" autocomplete="new-password" minlength="8" required>
 <label for="two">Yeni şifre, bir daha</label>
 <input id="two" type="password" autocomplete="new-password" minlength="8" required>
@@ -43,6 +43,8 @@
     event.preventDefault();
     var password = $('one').value;
     if (password.length < 8) return say('Şifre en az 8 karakter olmalı.', true);
+    if (/[^!-~]/.test(password)) return say('Şifrede ı, ş, ğ, ü, ö, ç gibi Türkçe harfler ve boşluk kullanılamaz.', true);
+    if (password.length > 20) return say('Şifre en çok 20 karakter olabilir.', true);
     if (password !== $('two').value) return say('İki şifre aynı değil.', true);
     $('save').disabled = true;
     say('Kaydediliyor…');
